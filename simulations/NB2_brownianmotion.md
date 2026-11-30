@@ -754,6 +754,44 @@ def handle_collisions(particles):
 In onderstaande code geven we de code voor de simulatie en volgen we de positie van het zware deeltje. 
 
 ```python
+
+# Het bepalen of er een botsing plaats vindt
+def collide_detection(self, other):
+    dx = self.r[0] - other.r[0]
+    dy = self.r[1] - other.r[1]
+    rr = self.R + other.R
+    return  dx**2+dy**2 < rr**2 
+        
+def particle_collision(p1: ParticleClass, p2: ParticleClass):
+    """ past snelheden aan uitgaande van overlap """
+    m1, m2 = p1.m, p2.m
+    delta_r = p1.r - p2.r
+    delta_v = p1.v - p2.v
+    dot_product = np.dot(delta_r, delta_v)
+    
+    # Als deeltjes van elkaar weg bewegen dan geen botsing
+    if dot_product >= 0: # '='-teken voorkomt ook problemen als delta_r == \vec{0}
+        return
+    
+    distance_squared = np.dot(delta_r, delta_r) 
+    # Botsing oplossen volgens elastische botsing in 2D
+    p1.v -= 2 * m2 / (m1 + m2) * dot_product / distance_squared * delta_r
+    p2.v += 2 * m1 / (m1 + m2) * dot_product / distance_squared * delta_r
+
+def handle_collisions(particles):
+    counter = 0
+    """ alle onderlinge botsingen afhandelen voor deeltjes in lijst """
+    num_particles = len(particles)
+    for i in range(num_particles):
+        for j in range(i+1, num_particles):
+            if collide_detection(particles[i], particles[j]):
+                particle_collision(particles[i], particles[j])
+                counter += 1
+    return counter
+
+```
+
+```python
 # tracken van het zware deeltje en een licht deeltje
 track_x = []
 track_y = []
@@ -835,9 +873,9 @@ def update(frame):
         p.update_position()
         p.boxcollision()
 
-    handle_collisions(particles)
+    aantal = handle_collisions(particles)
 
-    botsingen.append(counter)
+    botsingen.append(aantal)
 
     # ---- track punten ----
     track_x.append(particles[N-1].r[0])
@@ -942,31 +980,33 @@ Maar voor een histogram hebben we veel deeltjes nodig.
 ```
 
 
+```python
+particles = []
+```
+
 ```python tags=["NB2_brownian_distance_histogram"] editable=true slideshow={"slide_type": ""}
 # Afgelegde weg met 361 deeltjes
+particles = []
+
 N = 361                                   # 19 x 19 deeltjes, waarvan 1 zwaar
 Box_size_0 = np.sqrt(N * 10**2 / 40)      # zelfde dichtheid als 40 deeltjes in 10x10 -> 30
 Box_length_0 = Box_size_0/2
 Box_length = Box_length_0
 
-# deeltjes op een rooster zetten, zodat ze niet overlappen
-rooster = np.linspace(-Box_length_0 + 1, Box_length_0 - 1, 19)
-particles = []
-for x in rooster:
-    for y in rooster:
-        vx = np.random.uniform(-v_0, v_0)
-        vy = np.random.choice([-1, 1])*np.sqrt(v_0**2 - vx**2)
-        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=[x, y], R=.5, c='blue'))
 
-# het middelste deeltje (op [0, 0]) wordt het zware deeltje
-zwaar = particles[N//2]
-zwaar.m = 20.0
-zwaar.v = np.array([0.0, 0.0])
-zwaar.c = 'red'
+
+# Aanmaken van deeltjes
+for i in range(N-1):
+    vx = np.random.uniform(-v_0,v_0)
+    vy = np.random.choice([-1, 1])*np.sqrt(v_0**2-vx**2)        
+    pos = Box_length_0*np.random.uniform(-1,1,2)
+    particles.append(ParticleClass(m=1.0, v=[vx, vy], r = pos, R=.5,c='blue')) 
+
+particles.append(ParticleClass(m=20.0, v=[0, 0], r = [0, 0], R=.5,c='red')) 
 
 start = np.array([p.r.copy() for p in particles])    # beginposities
 
-for i in range(400):
+for i in range(100):
     for p in particles:
         p.update_position()
         p.boxcollision()
@@ -977,7 +1017,7 @@ afstand = np.sqrt(np.sum((eind - start)**2, axis=1))  # afgelegde weg per deeltj
 
 plt.figure()
 plt.hist(afstand, bins=30, label='alle deeltjes')
-plt.axvline(afstand[N//2], color='red', lw=2, label='zwaar deeltje')
+plt.axvline(afstand[-1], color='red', lw=2, label='zwaar deeltje')
 plt.xlabel('afgelegde weg (afstand begin - eind)')
 plt.ylabel('aantal deeltjes')
 plt.legend()
@@ -997,12 +1037,11 @@ We kunnen twee "groepen" van deeltjes aanmaken, elk  met een andere massa. Als w
 ```python
 # Lichte en zware deeltjes met zwaartekracht
 class ParticleClassZ:
-    def __init__(self, m, v, r, R, c):
+    def __init__(self, m, v, r, R):
         self.m = m
         self.v = np.array(v, dtype=float)
         self.r = np.array(r, dtype=float)
         self.R = R
-        self.c = c
 
     # Positie updaten met zwaartekracht (alleen in de y-richting)
     def update_position(self):
@@ -1021,24 +1060,29 @@ class ParticleClassZ:
 Box_width = 10
 Box_height = 2 * Box_width     # box 2x zo hoog als breed
 N = 80                         # 2x zoveel deeltjes: 40 licht en 40 zwaar
-g = 0.3                        # artificieel grote zwaartekracht
+g = 10                        # artificieel grote zwaartekracht
 dt = 0.04
 
-# deeltjes op een rooster (8 breed, 10 hoog), licht en zwaar om en om
-particles = []
-k = 0
-for x in np.linspace(-4, 4, 8):
-    for y in np.linspace(-9, 9, 10):
-        vx = np.random.uniform(-v_0, v_0)
-        vy = np.random.choice([-1, 1])*np.sqrt(v_0**2 - vx**2)
-        if k % 2 == 0:
-            particles.append(ParticleClassZ(m=1.0, v=[vx, vy], r=[x, y], R=.5, c='blue'))
-        else:
-            particles.append(ParticleClassZ(m=4.0, v=[vx, vy], r=[x, y], R=.5, c='red'))
-        k += 1
+# 40 lichte deeltjes op willekeurige plekken
+licht = []
+for i in range(N//2):
+    vx = np.random.uniform(-v_0, v_0)
+    vy = np.random.choice([-1, 1])*np.sqrt(v_0**2 - vx**2)
+    pos = [np.random.uniform(-Box_width/2 + .5, Box_width/2 - .5),
+           np.random.uniform(-Box_height/2 + .5, Box_height/2 - .5)]
+    licht.append(ParticleClassZ(m=1.0, v=[vx, vy], r=pos, R=.5))
 
-licht = [p for p in particles if p.m == 1.0]
-zwaar = [p for p in particles if p.m == 4.0]
+# 40 zware deeltjes op willekeurige plekken
+zwaar = []
+for i in range(N//2):
+    vx = np.random.uniform(-v_0, v_0)
+    vy = np.random.choice([-1, 1])*np.sqrt(v_0**2 - vx**2)
+    pos = [np.random.uniform(-Box_width/2 + .5, Box_width/2 - .5),
+           np.random.uniform(-Box_height/2 + .5, Box_height/2 - .5)]
+    zwaar.append(ParticleClassZ(m=4.0, v=[vx, vy], r=pos, R=.5))
+
+particles = licht + zwaar      # alle deeltjes samen, voor de botsingen
+
 hoogte_licht = []              # gemiddelde hoogte per tijdstap
 hoogte_zwaar = []
 
@@ -1052,8 +1096,10 @@ for i in range(3000):
 
 # eindsituatie
 plt.figure(figsize=(3, 6))
-for p in particles:
-    plt.plot(p.r[0], p.r[1], 'o', color=p.c, ms=8)
+for p in licht:
+    plt.plot(p.r[0], p.r[1], 'bo', ms=8)
+for p in zwaar:
+    plt.plot(p.r[0], p.r[1], 'ro', ms=8)
 plt.xlim(-Box_width/2, Box_width/2)
 plt.ylim(-Box_height/2, Box_height/2)
 plt.gca().set_aspect('equal')
@@ -1062,15 +1108,6 @@ plt.ylabel('y')
 plt.title('blauw: m = 1, rood: m = 4')
 plt.show()
 
-# gemiddelde hoogte als functie van de tijd
-tijd = dt * np.arange(1, len(hoogte_licht) + 1)
-plt.figure()
-plt.plot(tijd, hoogte_licht, 'b', label='lichte deeltjes (m = 1)')
-plt.plot(tijd, hoogte_zwaar, 'r', label='zware deeltjes (m = 4)')
-plt.xlabel('tijd')
-plt.ylabel('gemiddelde hoogte y')
-plt.legend()
-plt.show()
 ```
 
 ```python

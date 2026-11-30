@@ -434,4 +434,4 @@ plt.tight_layout()
 plt.show()
 ```
 
-Onze gevonden waarden is ongeveer 1,2 dit is onder de literatuur waarde. Dat komt omdat de temperattur constanter bleef dan wij verwacht hadden in de brandblusser waardoor de stelling: $T_1 = T_3 = T_{atm}$ niet geldig is. Wel is ons antwoord in de goede oorde van grootheid dus waarschijnlijk zit er een systematische fout van de temperatuur in onze opstelling en is de rest van het experiment wel geldig
+Onze gevonden waarden is ongeveer 1,2 dit is onder de literatuur waarde. Dat komt omdat de temperattur constanter bleef dan wij verwacht hadden in de brandblusser waardoor de stelling: $T_1 = T_3 = T_{atm}$ niet geldig is. Wel is ons antwoord in de goede oorde van grootheid dus waarschijnlijk zit er een systematische fout van de temperatuur in onze opstelling en is de rest van het experiment wel geldig.
