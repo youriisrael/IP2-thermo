@@ -32,6 +32,7 @@ Eerst roepen we de juiste pakketten van Python aan en bepalen we de waardes van 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+%matplotlib widget
 
 BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
 N = 40                         # Aantal deeltjes
@@ -87,6 +88,10 @@ def particle_collision(p1: ParticleClass, p2: ParticleClass):
     # Botsing oplossen volgens elastische botsing in 2D
     p1.v -= 2 * m2 / (m1 + m2) * dot_product / distance_squared * delta_r
     p2.v += 2 * m1 / (m1 + m2) * dot_product / distance_squared * delta_r
+```
+
+```python
+
 ```
 
 <!-- #region tags=[] -->
@@ -175,7 +180,6 @@ Laten we het eerst zo eenvoudig mogelijk maken en controleren of het lukt om hon
 Als resultaat beperken we ons tot het plotten van de posities van de deeltjes en hun snelheden.
 
 ```python tags=[]
-
 # doorlopen van de simulatie
 for i in range(100):
     take_time_step(particles)
@@ -222,9 +226,30 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
-    temp = 0.0 
-    ### YOUR CODE HERE ###
+    f = 2
+    k = 1.380649*10**-23
+    kin = 0.5* p.m * 28 * 1.66*10**-27 * (np.dot(p.v, p.v) * 400)**2
+    temp = 2*kin/(f*k)
     return temp
+```
+
+```python
+def temperature(particles) -> float:
+    """ temperatuur van het gas in kelvin, uit de gemiddelde kinetische energie """
+    k = 1.380649e-23                 # J/K, constante van Boltzmann
+    f = 2                            # aantal vrijheidsgraden (2D)
+    m_eenheid = 28 * 1.66054e-27     # kg, massa N2-molecuul (m = 1 in de simulatie)
+    v_eenheid = 400                  # m/s per snelheidseenheid in de simulatie
+
+    v2_gem = np.mean([np.dot(p.v, p.v) for p in particles]) * v_eenheid**2   # <v^2> in m^2/s^2
+    m = particles[0].m * m_eenheid                                           # massa in kg
+    return m * v2_gem / (f * k)       # uit f/2 kT = 1/2 m <v^2>
+```
+
+```python
+
+print(f"T = {temperature(particles):.0f} K")
+
 ```
 
 <!-- #region tags=[] -->
@@ -236,8 +261,6 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 <!-- #endregion -->
 
 ```python tags=["NB3_check_const_temp"]
-# ruimte voor uitwerking
-
 particles = []
 temperatures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
@@ -246,13 +269,13 @@ create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
-    ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.xlabel('Time [step]')
+plt.ylabel('Temperature [K]')
 # plotten van tijd tegen temperatuur
-### YOUR CODE HERE ###
+plt.plot(times, temperatures, '-b')
 plt.show()
 ```
 
@@ -265,6 +288,25 @@ In een vorige module heb je de vermenigvuldigingsfactoren en eenheden bij de con
 - Breid de berekening uit, zodat de eenheden kloppen bij het model dat we probeerden weer te geven.
 ```
 <!-- #endregion -->
+
+```python
+t_eenheid = 1e-9 / 400              # s, 1 nm / (400 m/s) = 2,5e-12 s
+
+particles = []
+temperatures = np.zeros(100, dtype=float)
+times = np.arange(1, 101) * DT * t_eenheid     # tijd in s
+
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    temperatures[i] = temperature(particles)    # in K (zie de functie bij opdracht 1)
+
+plt.figure()
+plt.xlabel('tijd [s]')
+plt.ylabel('temperatuur [K]')
+plt.plot(times, temperatures, '-b')
+plt.show()
+```
 
 ## Druk
 
@@ -346,8 +388,11 @@ Wat zou je als verklaring hiervoor geven?
 particles = []
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
+create_particles(particles)
 
-### YOUR CODE HERE ###
+for i in range(len(times)):
+    take_time_step(particles)
+    pressures[i] = pressure
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -375,9 +420,49 @@ Zet je initiële waarden weer terug.
 ```
 <!-- #endregion -->
 
-```python tags=[]
-### YOUR CODE HERE ###
+```python
+BOX_SIZE_0 = np.sqrt(1000)          # Hoogte en lengte startvolume
+N = 400                         # Aantal deeltjes
+V_0 = 1                        # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+```
 
+```python tags=[]
+particles = []
+create_particles(particles)
+
+plt.figure()
+plt.xlabel('x')
+plt.ylabel('y')
+plt.gca().set_aspect('equal')
+plt.xlim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
+plt.ylim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
+for p in particles:
+    plt.plot(p.r[0], p.r[1], 'k.', ms=25)
+    plt.arrow(p.r[0], p.r[1], p.v[0], p.v[1], 
+              head_width=0.05, head_length=0.1, color='red')
+plt.plot(particles[0].r[0],particles[0].r[1], 'r.', ms=25)
+plt.show()
+```
+
+```python
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+create_particles(particles)
+
+for i in range(len(times)):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+plt.xlabel('Time')
+plt.ylabel('Pressure')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -408,12 +493,29 @@ def handle_walls(particles):
     for p in particles:
         left_right_collision(p)
         top_down_collision(p)    
-    alpha = 0.1
+    alpha = 0.01
     pressure = alpha * impulse_outward / (4 * BOX_SIZE_0 * DT) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
 ```
 
 ```{exercise}
 Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd hebt geplot naar onderstaand veld en voer de simulatie nogmaals uit met de nieuwe definitie voor de functie `handle_walls`.
+```
+
+```python
+#duurt alles langer maar wel accurater
+BOX_SIZE_0 = np.sqrt(1000)          # Hoogte en lengte startvolume
+N = 400                         # Aantal deeltjes
+V_0 = 1                        # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+```
+
+```python
+BOX_SIZE_0 = 10          # Hoogte en lengte startvolume
+N = 40                         # Aantal deeltjes
+V_0 = 1                        # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
 ```
 
 ```python
@@ -425,7 +527,19 @@ times = np.linspace(1, N_steps, N_steps)
 
 create_particles(particles)
 
-### YOUR CODE HERE ###
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+plt.xlabel('Time')
+plt.ylabel('Pressure')
+plt.ylim(bottom=0)
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
+
 
 ```
 
@@ -437,7 +551,18 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 ```
 
 ```{solution} ex-druktemp-7
-### YOUR CODE HERE ###
+Druk is $P = F/l$, met als
+eenheid N/m, en niet kracht per oppervlak (N/m$^2$ = Pa). Met behulp van de voorfactoren
+$$\frac{m_u v_u}{L_u t_u} = 4{,}65\cdot10^{-26}\cdot 400/(10^{-9}\cdot 2{,}5\cdot10^{-12}) \approx 7{,}4\cdot10^{-3}\;\mathrm{N/m}$$
+Onze gemeten druk van $0{,}2$–$0{,}3$ is dus $1{,}5$–$2{,}2\cdot10^{-3}\;\mathrm{N/m}$. 
+Dit is een andcere grootheid dan die van de druk van 10 bar, dus is het niet te vergelijken.
+
+Stel je probert het 3D te maken door de wand een dikte van 1 molecul te geven ($1{,}6\;\mathrm{Nm}$ dan volgt
+
+$$P = (1{,}5-2{,}2)\cdot10^{-3}/1{,}6\cdot10^{-9} = (0{,}94-1{,}38)\cdot10^{6}\;\mathrm{Pa} \approx 10\;\mathrm{bar}$$
+
+Dit komt ongeveer overeen dus de simultaie klopt waarschijnlijk.
+
 ```
 
 
@@ -449,7 +574,17 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 ```
 
 ```{solution} ex-druktemp-8
-### YOUR CODE HERE ###
+Elke nieuwe drukwaarde is een mix van de druk in deze tijdstap ($\alpha$) en het gemiddelde tot nu
+toe ($1-\alpha$). Als je de formule een paar keer invult krijg je:
+
+$$
+P_i = \alpha P_{i} + \alpha(1-\alpha)P_{i-1} + \alpha(1-\alpha)^2 P_{i-2} + \dots
+$$
+
+Het heet een exponentieel gemiddelde omdat, een meting van $k$ stappen geleden telt mee met een factor $(1-\alpha)^k$ en die factor neemt exponentieel af.
+
+Voortschrijdend betekent dat het gemiddelde met de tijd meeschuift: bij elke tijdstap komt er
+een nieuwe meting bij, en de oude metingen tellen steeds minder mee.
 ```
 
 
@@ -479,7 +614,13 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE ###
+P_theorie = (4.65*10**(-26)*40*400**2)/(10**(-8)*10**(-8)*2)
+P_sim1 = 0.2 *7.4*10**(-3)
+P_sim2 = 0.3 *7.4*10**(-3)
+
+print(f"theorie:   P = {P_theorie:.3g}")
+print(f"simulatie: P = {P_sim1:.3g}-{P_sim2:.3g}")
+print(f"Deze waardes liggen tamelijk dicht bij elkaar dus de code is heirmee geverifieerd")
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -492,8 +633,43 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 
 
 ```{solution} ex-druktemp9b
-Geef hier de relatie tussen de constanten...
-### YOUR CODE HERE ###
+Een kubus met $V = l^3$, op microscopisch niveau geldt:
+
+$P = \frac{F}{A}$, met $F = \frac{\Delta p}{\Delta t} = \frac{2mv_x}{2l/v_x} = \frac{mv_x^2}{l}$.
+
+
+Dit opgetelt voor alle deeltjes geeft:
+
+$$
+P = \frac{1}{l^2}\sum_{i=1}^{N}\frac{mv_{x,i}^2}{l} = \frac{mN}{V}\left<v_x^2\right>.
+$$
+
+In 3D geldt $\left<v_x^2\right> = \left<v_y^2\right> = \left<v_z^2\right>$
+en $\left<v_x^2\right> = \tfrac{1}{3}\left<v^2\right>$ daarmee:
+
+$$
+P = \frac{mN}{V}\frac{\left<v^2\right>}{3}
+\quad\Rightarrow\quad
+PV = \frac{2}{3}N\left(\tfrac{1}{2}m\left<v^2\right>\right).
+$$
+
+Als we de ideale gaswet erbij betrekken zien we $\tfrac{1}{2}m\left<v^2\right> = \tfrac{3}{2}kT$ (vanwegen $f = 3$), hieruit volgt:
+
+$$
+PV = NkT.
+$$
+
+Dit is dan de ideale gaswet op microscopisch niveau die we kunnen vergelijken met de ideale gaswet op macroscopisch niveau, $PV = nRT$.
+Het enige verschil zit hem in de constanten en het aantal deeltjes, $nR = Nk$.
+
+Stel we vullen de constanten in voor 40 deeltjes:
+
+$$ nR = \frac{40}{6{,}022\cdot10^{23}} \cdot 8{,}31 \approx 5{,}5\cdot10^{-22}$$
+$$ Nk = 40\cdot1{,}381\cdot10^{-23} \approx 5{,}5\cdot10^{-22}$$
+
+Als we dus het microscopische model met het macroscopische model vergelijken zien we dat ze eigenlijk hetzelfde zijn.
+
+
 ```
 
 
@@ -519,15 +695,99 @@ Je ziet dat de druk een statistisch bepaalde grootheid is die met de tijd variee
 ```
 
 ```python
-### YOUR CODE HERE ###
+BOX_SIZE_0 = 10          # Hoogte en lengte startvolume
+N = 40                         # Aantal deeltjes
+V_0 = 1                        # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
 ```
 
 ```python
+def handle_walls(particles):
+    """ botsing met wanden controleren voor alle deeltjes in lijst en gemiddeld bepaling druk """
+    global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
+    impulse_outward = 0.0
+    for p in particles:
+        left_right_collision(p)
+        top_down_collision(p)    
+    alpha = 0.1
+    pressure = alpha * impulse_outward / (4 * BOX_SIZE_0 * DT) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
+```
 
+```python
+particles = []
+N_steps = 3000 
+pressures = np.zeros(N_steps, dtype=float)
 
+times = np.linspace(1, N_steps, N_steps)
+
+create_particles(particles)
+
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+
+plt.hist(pressures, bins=40, edgecolor='black')
+plt.show()
+std40 = np.std(pressures)
 
 ```
 
 ```python
+BOX_SIZE_0 = np.sqrt(200)          # Hoogte en lengte startvolume
+N = 80                         # Aantal deeltjes
+V_0 = 1                        # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+```
+
+```python
+particles = []
+N_steps = 3000 
+pressures = np.zeros(N_steps, dtype=float)
+
+times = np.linspace(1, N_steps, N_steps)
+
+create_particles(particles)
+
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+
+plt.hist(pressures, bins=40, edgecolor='black')
+plt.show()
+std80 = np.std(pressures)
 
 ```
+
+```python
+print(f"Als breedte maat is gekozen voor de standaart afwijking daarnaast is gekozen voor alpha is 0,1.")
+print(f"Voor 40 deeltjes geldt standaartafwijking = {std40:3g}")
+print(f"Voor 80 deeltjes geldt standaartafwijking = {std80:3g}")
+```
+
+<!-- #region -->
+Op momenent van meten is de standaartafwijkinf bij 40 deeltjes $0{,}143281$ en bij 80 deeltjes $0{,}127267$
+Dat het minder is klopt met de theorie, want omdat er minder deeltjes zijn is de schommeling in het aantal botsingen minder.
+
+Na een aantal tests hebben wij vastgesteld dat voor de best mogelijke benadering geldt:
+
+$$
+\sigma \propto  N^{-1/4}.
+$$
+
+Voor $10^{23}$ deeltjes volgt dan:
+
+$$
+\sigma \approx 0{,}143281 \cdot 40 \cdot {10^{23}}^{-1/4} \approx 6{,}4 \cdot 10^{-7}
+$$
+
+
+De breedte of wel statische variatie bij $10^{23}$ deeltjes is dus heel klein een standaart deviatie van $6{,}4\cdot10^{-7}$ wordt geschat.
+
+
+<!-- #endregion -->
