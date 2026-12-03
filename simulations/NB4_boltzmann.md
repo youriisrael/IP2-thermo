@@ -163,9 +163,10 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 # jouw antwoord
 
 def create_uniform_particles(particles):
-    """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[0, V_0], r=pos, R=RADIUS))   # alle snelheid in y-richting
 ```
 
 
@@ -177,10 +178,35 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
 
-#def calculate_num_steps():
-#    return ...
+def calculate_num_steps():
+    # tijd om 2x de lengte van de doos af te leggen, gedeeld door de tijdstap
+    return int(2 * BOX_SIZE_0 / V_0 / DT)
 
-### YOUR CODE HERE ###
+num_steps = calculate_num_steps()
+
+particles = []
+E_x = np.zeros(num_steps)
+E_y = np.zeros(num_steps)
+
+create_uniform_particles(particles)
+for i in range(num_steps):
+    take_time_step(particles)
+    # kinetische energie in x- en y-richting optellen voor alle deeltjes
+    for p in particles:
+        E_x[i] += 0.5 * p.m * p.v[0]**2
+        E_y[i] += 0.5 * p.m * p.v[1]**2
+
+plt.figure()
+plt.plot(E_x, label='$E_{kin,x}$')
+plt.plot(E_y, label='$E_{kin,y}$')
+plt.xlabel('tijdstap')
+plt.ylabel('kinetische energie')
+plt.legend()
+plt.show()
+```
+
+```{solution} ex-boltzmann-2
+Aan het begin zit alle energie (20) in de $y$-richting. Door botsingen wordt deze verdeeld, tot beide richtingen ongeveer de helft (10) hebben.
 ```
 
 <!-- #region tags=[] -->
@@ -370,12 +396,48 @@ for i in range(5000):
 norm_counts = tot_counts / 20
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    # a = kT/m, dan is f(v) = (m v / kT) exp(-m v^2 / 2kT) = v/a * exp(-v^2 / 2a)
+    return v / a * np.exp(-v**2 / (2 * a))
+
+# midden van de bins
+bin_midden = (bins[:-1] + bins[1:]) / 2
+
+popt, pcov = curve_fit(maxwell2d, bin_midden, norm_counts, p0=[0.5])
+a = popt[0]
+u_a = np.sqrt(pcov[0, 0])
+
+v = np.linspace(0, 3*V_0, 100)
+plt.stairs(norm_counts, bins, fill='True', label='simulatie')
+plt.plot(v, maxwell2d(v, a), 'r', label='fit')
+plt.legend()
+plt.show()
+
+# temperatuur in kelvin, met dezelfde eenheden als in NB3
+k = 1.380649e-23                 # J/K
+m_eenheid = 28 * 1.66054e-27     # kg, massa N2-molecuul
+v_eenheid = 400                  # m/s per snelheidseenheid
+
+T = a * m_eenheid * v_eenheid**2 / k
+print(f"a = kT/m = {a:.3f} ± {u_a:.3f}")
+print(f"T = {T:.0f} K")
 ```
 
 ```{exercise}
 :label: ex-boltzmann-4
 Controleer of de temperatuur van de verdeling klopt met je verwachting en overeenkomt met de constanten die je bovenaan hebt gekozen. Daarna kun je de opdracht pushen naar GitHub en een merge doen. Ga je voor excellent? Doe dan eerst onderstaande opdracht.
+```
+
+```python
+# verwachting: f/2 kT = 1/2 m <v^2>, met f = 2, m = 1 en <v^2> = V_0^2  ->  a = kT/m = V_0^2 / 2
+a_verwacht = V_0**2 / 2
+T_verwacht = a_verwacht * m_eenheid * v_eenheid**2 / k
+
+print(f"verwacht: a = {a_verwacht:.3f},  T = {T_verwacht:.0f} K")
+print(f"fit:      a = {a:.3f},  T = {T:.0f} K")
+```
+
+```{solution} ex-boltzmann-4
+Alle deeltjes beginnen met snelheid $V_0 = 1$, dus $\left<v^2\right> = 1$ en $a = kT/m = \tfrac{1}{2}$. Dat is ongeveer 270 K, gelijk aan de temperatuur uit NB3. De fit komt hier dicht bij uit, dus de verdeling klopt.
 ```
 
 
@@ -390,5 +452,53 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 ```
 
 ```python tags=["NB4_excellent"]
+# helft van de deeltjes 4x zo zwaar
+particles = []
+create_particles(particles)
+for i in range(N//2):
+    particles[i].m = 4.0
 
+snelheid_licht = []
+snelheid_zwaar = []
+energie_licht = []
+energie_zwaar = []
+
+for i in range(5000):
+    take_time_step(particles)
+    if i % 250 == 0:
+        for p in particles:
+            if p.m == 1.0:
+                snelheid_licht.append(np.linalg.norm(p.v))
+                energie_licht.append(p.kin_energy)
+            else:
+                snelheid_zwaar.append(np.linalg.norm(p.v))
+                energie_zwaar.append(p.kin_energy)
+
+# histogram van de snelheid
+plt.figure()
+plt.hist(snelheid_licht, bins=20, alpha=0.5, density=True, label='m = 1')
+plt.hist(snelheid_zwaar, bins=20, alpha=0.5, density=True, label='m = 4')
+plt.xlabel('snelheid')
+plt.ylabel('kans')
+plt.legend()
+plt.show()
+
+# histogram van de kinetische energie
+plt.figure()
+plt.hist(energie_licht, bins=20, alpha=0.5, density=True, label='m = 1')
+plt.hist(energie_zwaar, bins=20, alpha=0.5, density=True, label='m = 4')
+plt.xlabel('kinetische energie')
+plt.ylabel('kans')
+plt.legend()
+plt.show()
+
+# eigen uitbreiding: gemiddelde energie per groep (equipartitie)
+print(f"gemiddelde energie licht: {np.mean(energie_licht):.3f}")
+print(f"gemiddelde energie zwaar: {np.mean(energie_zwaar):.3f}")
+```
+
+```{solution} ex-boltzmann-5
+De zware deeltjes zijn gemiddeld langzamer, dus de snelheidshistogrammen verschillen. De kinetische energie $\tfrac{1}{2}mv^2$ is de juiste grootheid: die histogrammen vallen over elkaar, want de verdeling hangt alleen af van $kT$.
+
+Eigen uitbreiding: na lang genoeg simuleren hebben beide groepen ongeveer dezelfde gemiddelde energie. In het begin is dat nog niet zo, want de zware deeltjes starten met 4 keer zoveel energie.
 ```

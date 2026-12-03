@@ -1083,16 +1083,11 @@ for i in range(N//2):
 
 particles = licht + zwaar      # alle deeltjes samen, voor de botsingen
 
-hoogte_licht = []              # gemiddelde hoogte per tijdstap
-hoogte_zwaar = []
-
 for i in range(3000):
     for p in particles:
         p.update_position()
         p.boxcollision()
     handle_collisions(particles)
-    hoogte_licht.append(np.mean([p.r[1] for p in licht]))
-    hoogte_zwaar.append(np.mean([p.r[1] for p in zwaar]))
 
 # eindsituatie
 plt.figure(figsize=(3, 6))
